@@ -22,3 +22,8 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Video thuyết trình mẫu (sinh ra, không commit)
+video/
+# Báo cáo LaTeX (có MSHV; repo public)
+report/

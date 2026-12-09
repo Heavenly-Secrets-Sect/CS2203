@@ -4,7 +4,7 @@
 Lệnh:
   generate [--out FILE]        sinh run_plan.json (xác định; cần pyyaml để đọc configs/estimates.yaml)
   check [--regen] [--tag T]    kiểm run_plan.json và kaggle-run.yml (sessions, STAGE); --regen: sinh lại và so băm;
-                               --tag: tag release phải dạng r<N>[.<k>] với N = round của STAGE (smoke=r1, sweep=r2, p0a=r3, explore=r4, sweep2=r5, sweep3=r6, p0b=r7, xai=r8, multiseed=r9, sweepnew=r10, p1new=r11; dry-* để diễn tập)
+                               --tag: tag release phải dạng r<N>[.<k>] với N = round của STAGE (smoke=r1, sweep=r2, p0a=r3, explore=r4, sweep2=r5, sweep3=r6, p0b=r7, xai=r8, multiseed=r9, sweepnew=r10, p1new=r11, epochs=r12; dry-* để diễn tập)
   set-stage STAGE              sửa kaggle-run.yml (sessions và STAGE=) cho đúng stage; KHÔNG tự đoán stage kế tiếp
   summary                      bảng stage / session / GPU-giờ
   session-jobs --stage S --session N   TSV cho run_kaggle_food101.sh
@@ -31,11 +31,12 @@ LR_PATH = ROOT / "configs" / "selected_lr.json"
 
 SEEDS = [42, 123, 2024]
 SWEEP_SEED = 42
-STAGE_ORDER = ["smoke", "sweep", "p0a", "explore", "sweep2", "sweep3", "p0b", "xai", "multiseed", "sweepnew", "p1new"]
+STAGE_ORDER = ["smoke", "sweep", "p0a", "explore", "sweep2", "sweep3", "p0b", "xai", "multiseed", "sweepnew", "p1new", "epochs"]
 # Round: smoke=r1 sweep=r2 p0a=r3 explore=r4 sweep2=r5 sweep3=r6 p0b=r7. sweep2/sweep3 = sweep mở rộng của r2 (DEVIATIONS D2/D4);
 # multiseed = r9: thêm seed 123 và 2024 cho các cấu hình thăm dò vốn chỉ có seed 42 (DEVIATIONS D9).
 # xai = r8: huấn luyện lại seed 42 (ViT-B/L, ConvNeXt-B) + checkpoint fp16 + XAI (DEVIATIONS D8).
 # sweepnew = r10, p1new = r11: thêm Swin-B và MobileNetV3-L + đo latency GPU (DEVIATIONS D10).
+# epochs = r12: cùng cấu hình Full FT seed 42 nhưng đổi tổng số epoch (3/10/15) để kiểm tra hội tụ của mốc 5 epoch (DEVIATIONS D14).
 # p0 tách thành p0a (LR đã chốt: ViT-B/L) và p0b (chờ sweep3). DEVIATIONS D5.
 # Số round cố định theo stage (quy ước nhóm: tag release r<N>, zip <project>_r<N>_s<M>.zip)
 STAGE_ROUND = {s: i + 1 for i, s in enumerate(STAGE_ORDER)}
@@ -83,9 +84,10 @@ STAGE_DESC = {
     "multiseed": "Thêm seed 123 và 2024 cho các cấu hình fine-tuning chỉ có seed 42: DINOv2-B, CLIP-B, DeiT-B (đồ án chỉ báo cáo fine-tuning).",
     "sweepnew": "D10: LR sweep proxy (20% train, 2 epoch, seed 42) lưới rộng 6 bậc cho Swin-B và MobileNetV3-L + job bench đo latency/throughput GPU cho 11 model (không dữ liệu, không huấn luyện).",
     "p1new": "D10: Full FT seed 42/123/2024 cho Swin-B và MobileNetV3-L với LR chọn từ sweepnew.",
+    "epochs": "D14: Full FT seed 42, LR đã chốt, tổng số epoch 3/10 (ViT-B, ConvNeXt-B) và 3/10/15 (ResNet-50, MobileNetV3-L); mốc 5 epoch lấy từ run seed 42 đã có.",
     "sweep2": "Sweep mở rộng của round 2 (PREREG: LR tốt nhất ở rìa lưới): 3e-4 cho 7 model, thêm 1e-3 cho ResNet-50; proxy giống sweep (20% train, 2 epoch, seed 42).",
 }
-STAGE_DEPENDS = {"smoke": None, "sweep": "smoke", "p0a": "sweep2", "explore": "sweep2", "sweep2": "sweep", "sweep3": "sweep2", "p0b": "sweep3", "xai": "sweep3", "multiseed": "sweep3", "sweepnew": "smoke", "p1new": "sweepnew"}
+STAGE_DEPENDS = {"smoke": None, "sweep": "smoke", "p0a": "sweep2", "explore": "sweep2", "sweep2": "sweep", "sweep3": "sweep2", "p0b": "sweep3", "xai": "sweep3", "multiseed": "sweep3", "sweepnew": "smoke", "p1new": "sweepnew", "epochs": "p1new"}
 
 PROTOCOL = {  # đưa vào config_hash: đổi giao thức => đổi băm
     "epochs": 5, "batch_effective": 128, "optimizer": "AdamW", "weight_decay": 0.05,
@@ -103,13 +105,21 @@ SMOKE_LR = 3e-5   # chỉ để đường ống chạy (run_job đòi --lr cho f
 XAI_MIN = {"vit_base": 15.0, "convnext_base": 15.0, "vit_large": 50.0}   # thời gian XAI mỗi job, CHƯA ĐO (ước từ số lần forward/backward fp32)
 
 
-def _job(model, regime, seed, *, lr=None, epochs=None, train_frac=None, smoke=False, tag="", max_steps=None, xai=False):
+# D14: tổng số epoch cho stage epochs. Mỗi giá trị là một run riêng với lịch cosine riêng (không cắt từ run dài).
+EPOCH_STUDY = {"resnet50": [3, 10, 15], "mobilenetv3": [3, 10, 15], "vit_base": [3, 10], "convnext_base": [3, 10]}
+
+
+def _job(model, regime, seed, *, lr=None, epochs=None, train_frac=None, smoke=False, tag="", max_steps=None, xai=False,
+         ep_tag=False):
     """lr: số, hoặc "selected" (đọc configs/selected_lr.json lúc chạy), hoặc None."""
     jid = f"{model}__{regime}__s{seed}"
     out = f"{model}_{regime}/seed_{seed}"
     if regime == "sweep":
         jid += f"__lr{tag}"
         out = f"{model}_sweep-lr{tag}/seed_{seed}"
+    if ep_tag:   # D14: id/thư mục riêng, không đè run 5 epoch của bảng chính
+        jid = f"{model}__{regime}-ep{epochs}__s{seed}"
+        out = f"{model}_{regime}-ep{epochs}/seed_{seed}"
     if xai:
         jid = f"{model}__{regime}-xai__s{seed}"
         out = f"{model}_{regime}-xai/seed_{seed}"
@@ -187,6 +197,10 @@ def stage_jobs(stage: str) -> list[dict]:
         for s in SEEDS:
             for m in NEW_MODELS:
                 jobs.append(_job(m, "ft", s, lr="selected"))
+    elif stage == "epochs":
+        for m, eps in EPOCH_STUDY.items():
+            for e in eps:
+                jobs.append(_job(m, "ft", SWEEP_SEED, lr="selected", epochs=e, ep_tag=True))
     else:
         raise ValueError(stage)
     return jobs

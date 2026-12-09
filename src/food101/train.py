@@ -113,6 +113,9 @@ def finetune(model, train_ds, dev_loader, cfg_t, lr, micro_batch, seed, num_work
         if dev_loader is not None:
             lg = predict_logits(model, dev_loader, device, cfg_t["amp"])
             rec["dev_acc"] = float((lg.argmax(1) == dev_loader.dataset.labels).mean())
+            z = lg - lg.max(1, keepdims=True)   # D14: NLL dev (không label smoothing) mỗi epoch
+            lab = np.asarray(dev_loader.dataset.labels)
+            rec["dev_loss"] = float((np.log(np.exp(z).sum(1)) - z[np.arange(len(z)), lab]).mean())
         hist.append(rec)
         log(f"[ft] {rec}")
         if truncated:

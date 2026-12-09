@@ -29,7 +29,8 @@
   "xai",
   "multiseed",
   "sweepnew",
-  "p1new"
+  "p1new",
+  "epochs"
  ],
  "estimates": {
   "throughput_train_img_s": {
@@ -2306,7 +2307,188 @@
      "config_hash": "4365b5250647"
     }
    ]
+  },
+  "epochs": {
+   "round": 12,
+   "description": "D14: Full FT seed 42, LR đã chốt, tổng số epoch 3/10 (ViT-B, ConvNeXt-B) và 3/10/15 (ResNet-50, MobileNetV3-L); mốc 5 epoch lấy từ run seed 42 đã có.",
+   "depends_on": "p1new",
+   "requires_selected_lr": true,
+   "n_jobs": 10,
+   "n_sessions": 1,
+   "est_gpu_hours": 10.71,
+   "sessions": [
+    {
+     "session": 1,
+     "group": "main",
+     "lanes": [
+      [
+       "resnet50__ft-ep3__s42",
+       "resnet50__ft-ep10__s42",
+       "mobilenetv3__ft-ep10__s42",
+       "mobilenetv3__ft-ep15__s42",
+       "convnext_base__ft-ep10__s42"
+      ],
+      [
+       "resnet50__ft-ep15__s42",
+       "mobilenetv3__ft-ep3__s42",
+       "vit_base__ft-ep3__s42",
+       "vit_base__ft-ep10__s42",
+       "convnext_base__ft-ep3__s42"
+      ]
+     ],
+     "est_lane_min": [
+      324.4,
+      317.9
+     ],
+     "est_lane_min_safe": [
+      373.0,
+      365.6
+     ]
+    }
+   ],
+   "jobs": [
+    {
+     "id": "resnet50__ft-ep3__s42",
+     "model": "resnet50",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 3,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "resnet50_ft-ep3/seed_42",
+     "est_min": 22.1,
+     "config_hash": "057e0bddd4da"
+    },
+    {
+     "id": "resnet50__ft-ep10__s42",
+     "model": "resnet50",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 10,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "resnet50_ft-ep10/seed_42",
+     "est_min": 64.8,
+     "config_hash": "96127a8f04d1"
+    },
+    {
+     "id": "resnet50__ft-ep15__s42",
+     "model": "resnet50",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 15,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "resnet50_ft-ep15/seed_42",
+     "est_min": 95.3,
+     "config_hash": "e2741820dbe0"
+    },
+    {
+     "id": "mobilenetv3__ft-ep3__s42",
+     "model": "mobilenetv3",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 3,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "mobilenetv3_ft-ep3/seed_42",
+     "est_min": 12.3,
+     "config_hash": "4bf78fb780bf"
+    },
+    {
+     "id": "mobilenetv3__ft-ep10__s42",
+     "model": "mobilenetv3",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 10,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "mobilenetv3_ft-ep10/seed_42",
+     "est_min": 33.0,
+     "config_hash": "198e981c6aca"
+    },
+    {
+     "id": "mobilenetv3__ft-ep15__s42",
+     "model": "mobilenetv3",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 15,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "mobilenetv3_ft-ep15/seed_42",
+     "est_min": 47.8,
+     "config_hash": "69e8c7d3009c"
+    },
+    {
+     "id": "vit_base__ft-ep3__s42",
+     "model": "vit_base",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 3,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "vit_base_ft-ep3/seed_42",
+     "est_min": 39.3,
+     "config_hash": "4ad50752a757"
+    },
+    {
+     "id": "vit_base__ft-ep10__s42",
+     "model": "vit_base",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 10,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "vit_base_ft-ep10/seed_42",
+     "est_min": 120.5,
+     "config_hash": "746b7d39b3b5"
+    },
+    {
+     "id": "convnext_base__ft-ep3__s42",
+     "model": "convnext_base",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 3,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "convnext_base_ft-ep3/seed_42",
+     "est_min": 50.5,
+     "config_hash": "7307db6cdd0c"
+    },
+    {
+     "id": "convnext_base__ft-ep10__s42",
+     "model": "convnext_base",
+     "regime": "ft",
+     "seed": 42,
+     "lr": "selected",
+     "epochs": 10,
+     "train_frac": null,
+     "max_steps": null,
+     "smoke": false,
+     "out_rel": "convnext_base_ft-ep10/seed_42",
+     "est_min": 156.7,
+     "config_hash": "10d268c37f5e"
+    }
+   ]
   }
  },
- "plan_hash": "54a5f41662dbe60d"
+ "plan_hash": "dcff0fa142acd38e"
 }

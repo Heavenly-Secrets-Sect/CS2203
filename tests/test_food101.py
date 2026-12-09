@@ -1,3 +1,4 @@
+import math
 import json
 import os
 import subprocess
@@ -84,6 +85,7 @@ def test_schema(ft_dir):
     assert rc["data"]["dev_ids_hash"] and rc["hyperparameters"]["effective_batch"] == 32  # smoke
     h = json.loads((ft_dir / "history.json").read_text())
     assert len(h["finetune"]["epochs"]) == 5 and "dev_acc" in h["finetune"]["epochs"][0]
+    assert all(math.isfinite(e["dev_loss"]) and e["dev_loss"] > 0 for e in h["finetune"]["epochs"])   # D14
 
 
 def test_same_seed_same_result(tmp_path, ft_dir):
@@ -146,7 +148,7 @@ def test_cli_exit_code_and_stdout(tmp_path):
 def test_models_yaml_complete():
     m = yaml.safe_load((ROOT / "configs" / "models.yaml").read_text())
     assert set(m) == {"vit_tiny", "vit_small", "vit_base", "vit_large", "convnext_base", "resnet50",
-                      "deit_base", "dinov2_base", "clip_base"}
+                      "deit_base", "dinov2_base", "clip_base", "swin_base", "mobilenetv3"}
     for k, v in m.items():
         assert {"timm_id", "mean", "std", "interpolation", "img_size", "micro_batch", "lr"} <= set(v), k
         assert v["lr"] is None

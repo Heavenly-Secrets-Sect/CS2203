@@ -40,6 +40,7 @@ Các stage (mỗi release chạy **đúng một**): `smoke` -> `sweep` -> `sweep
 | `r9` | multiseed (seed 123 và 2024 cho DINOv2-B, CLIP-B, DeiT-B fine-tuning) | 1 | `food101_r9_s1.zip` |
 | `r10` | sweepnew (Swin-B, MobileNetV3-L: LR sweep lưới 6 bậc 1e-5..3e-3) + bench (đo latency/throughput GPU T4 cho 11 model, regime `bench`, không dữ liệu) | 1 | `food101_r10_s1.zip` |
 | `r11` | p1new (Swin-B, MobileNetV3-L fine-tuning x3 seed; cần `pick_lr.py --models swin_base,mobilenetv3 food101_r10_s1.zip` rồi commit `selected_lr.json`) | 1 | `food101_r11_s1.zip` |
+| `r12` | epochs (D14: Full FT seed 42, đổi tổng số epoch 3/10/15 cho ResNet-50, MobileNetV3-L, ViT-B, ConvNeXt-B; kiểm tra hội tụ của mốc 5 epoch) | 1 | `food101_r12_s1.zip` |
 
 Gửi lại phần lỗi của round N: `r<N>.1`, `r<N>.2`... Gọi tắt trong báo cáo: "round 3, session 2"; số round lấy từ `python3 scripts/plan.py summary`.
 

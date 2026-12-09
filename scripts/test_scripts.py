@@ -158,7 +158,7 @@ class NewModelsStageTest(unittest.TestCase):   # D10: sweepnew (r10) và p1new (
         cls.p = json.loads(plan.PLAN_PATH.read_text(encoding="utf-8"))
 
     def test_rounds_and_depends(self):
-        self.assertEqual(plan.STAGE_ORDER[-2:], ["sweepnew", "p1new"])
+        self.assertEqual(plan.STAGE_ORDER[9:11], ["sweepnew", "p1new"])
         self.assertEqual((self.p["stages"]["sweepnew"]["round"], self.p["stages"]["p1new"]["round"]), (10, 11))
         self.assertEqual(self.p["stages"]["p1new"]["depends_on"], "sweepnew")
 
@@ -187,7 +187,7 @@ class NewModelsStageTest(unittest.TestCase):   # D10: sweepnew (r10) và p1new (
 
     def test_old_jobs_unchanged(self):
         # config_hash và job của 9 stage cũ không đổi: băm cố định của vài job đã chạy (r9) và toàn bộ job cũ khớp lúc sinh lại
-        old = [s for s in plan.STAGE_ORDER if s not in ("sweepnew", "p1new")]
+        old = [s for s in plan.STAGE_ORDER if s not in ("sweepnew", "p1new", "epochs")]
         self.assertEqual(sum(self.p["stages"][s]["n_jobs"] for s in old), 12 + 27 + 16 + 6 + 8 + 5 + 13 + 3 + 6)
         for s in old:
             for j in self.p["stages"][s]["jobs"]:
@@ -196,6 +196,19 @@ class NewModelsStageTest(unittest.TestCase):   # D10: sweepnew (r10) và p1new (
                 self.assertEqual(j["config_hash"], plan.config_hash(j))
         self.assertEqual({j["config_hash"] for j in self.p["stages"]["multiseed"]["jobs"]} & 
                          {j["config_hash"] for j in self.p["stages"]["p1new"]["jobs"]}, set())
+
+    def test_epochs_stage(self):   # D14
+        st = self.p["stages"]["epochs"]
+        self.assertEqual((st["round"], st["depends_on"]), (12, "p1new"))
+        got = sorted((j["model"], j["epochs"]) for j in st["jobs"])
+        self.assertEqual(got, sorted((m, e) for m, es in plan.EPOCH_STUDY.items() for e in es))
+        self.assertTrue(all(j["regime"] == "ft" and j["seed"] == 42 and j["lr"] == "selected" and j["train_frac"] is None
+                            for j in st["jobs"]))
+        self.assertNotIn(5, [j["epochs"] for j in st["jobs"]])
+        j = next(j for j in st["jobs"] if j["model"] == "vit_base" and j["epochs"] == 10)
+        self.assertEqual((j["id"], j["out_rel"]), ("vit_base__ft-ep10__s42", "vit_base_ft-ep10/seed_42"))
+        known = {j["out_rel"] for s in plan.STAGE_ORDER if s != "epochs" for j in self.p["stages"][s]["jobs"]}
+        self.assertFalse(known & {j["out_rel"] for j in st["jobs"]})
 
     def test_bench_not_vit_large_group(self):
         self.assertEqual(self.p["stages"]["sweepnew"]["n_sessions"], 1)
